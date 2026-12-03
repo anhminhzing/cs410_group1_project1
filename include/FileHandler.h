@@ -1,6 +1,7 @@
 #ifndef FILE_HANDLER_H
 #define FILE_HANDLER_H
 
+#include <memory>
 #include <string>
 #include <vector>
 #include <unordered_map>
@@ -31,12 +32,12 @@ public:
     // User file functions
     static bool loadUsers(
         const string& filename,
-        unordered_map<std::string, User*>& users
+        std::unordered_map<std::string, std::unique_ptr<User>> &users
     );
 
     static bool saveUsers(
-        const string& filename,
-        const unordered_map<std::string, User*>& users
+    const string& filename,
+    const unordered_map<string, unique_ptr<User>>& users
     );
 };
 

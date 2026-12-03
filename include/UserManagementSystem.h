@@ -1,6 +1,7 @@
 #ifndef USER_MANAGEMENT_SYSTEM_H
 #define USER_MANAGEMENT_SYSTEM_H
 
+#include <memory>
 #include <string>
 #include <unordered_map>
 
@@ -9,7 +10,7 @@ using namespace std;
 
 class UserManagementSystem {
 private:
-    unordered_map<string, User*> users;
+    std::unordered_map<std::string, std::unique_ptr<User>> users;
 
 public:
     UserManagementSystem();
@@ -20,10 +21,10 @@ public:
     User* getUser(const std::string& userID);
 
     // Access all users
-    unordered_map<std::string, User*>& getUsers();
+    std::unordered_map<std::string, std::unique_ptr<User>>& getUsers();
 
     // User management
-    bool addUser(User* user);
+    bool addUser(std::unique_ptr<User> user);
 
     bool deleteUser(const string& userID);
 

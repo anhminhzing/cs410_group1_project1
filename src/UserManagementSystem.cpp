@@ -10,13 +10,7 @@ UserManagementSystem::UserManagementSystem() {
 }
 
 // Destructor
-UserManagementSystem::~UserManagementSystem() {
-    for (auto& pair : users) {
-        delete pair.second;
-    }
-
-    users.clear();
-}
+UserManagementSystem::~UserManagementSystem() = default;
 
 User* UserManagementSystem::getUser(
     const string& userID
@@ -24,50 +18,39 @@ User* UserManagementSystem::getUser(
     auto it = users.find(userID);
 
     if (it != users.end()) {
-        return it->second;
+        return it->second.get();
     }
 
     return nullptr;
 }
 
-std::unordered_map<string, User*>&
+std::unordered_map<std::string, std::unique_ptr<User>>&
 UserManagementSystem::getUsers() {
     return users;
 }
 
-bool UserManagementSystem::addUser(User* user) {
-    if (user == nullptr) {
+bool UserManagementSystem::addUser(std::unique_ptr<User> user) {
+    if (!user) {
         return false;
     }
-
-    std::string userID = user->getUserID();
-
-    // Do not allow duplicate IDs
+    string userID = user->getUserID();
     if (users.find(userID) != users.end()) {
-        std::cout << "User ID already exists."
-                  << std::endl;
-
+        cout << "User ID already exists." << endl;
         return false;
     }
-
-    users[userID] = user;
-
+    users[userID] = std::move(user);
     return true;
 }
 
-bool UserManagementSystem::deleteUser(
-    const std::string& userID
-) {
+bool UserManagementSystem::deleteUser
+    (const string& userID) {
     auto it = users.find(userID);
 
     if (it == users.end()) {
         return false;
     }
 
-    delete it->second;
-
     users.erase(it);
-
     return true;
 }
 
