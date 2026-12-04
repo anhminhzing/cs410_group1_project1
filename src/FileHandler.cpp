@@ -177,7 +177,7 @@ bool FileHandler::saveRooms(
 
 bool FileHandler::loadUsers(
     const string& filename,
-    unordered_map<string, User*>& users
+    std::unordered_map<string, std::unique_ptr<User>> &users
 ) {
     ifstream file(filename);
 
@@ -231,31 +231,38 @@ bool FileHandler::loadUsers(
             continue;
         }
 
-        User* user = nullptr;
+        std::unique_ptr<User> user;
 
         if (type == "Student") {
-            user = new Student(userID, name, email, extraInfo);
+            user = std::make_unique<Student>(
+                userID, name, email, extraInfo
+            );
         }
         else if (type == "Staff") {
-            user = new Staff(userID, name, email, extraInfo);
+            user = std::make_unique<Staff>(
+                userID, name, email, extraInfo
+            );
         }
         else if (type == "Admin") {
-            user = new Admin(userID, name, email, extraInfo);
+            user = std::make_unique<Admin>(
+                userID, name, email, extraInfo
+            );
         }
         else {
             cerr << "Unknown user type: " << type << endl;
             continue;
         }
 
-        users[userID] = user;
-    }
+        // Transfer ownership into the map.
+        users[userID] = std::move(user);
+            }
 
     return true;
 }
 
 bool FileHandler::saveUsers(
     const string& filename,
-    const unordered_map<string, User*>& users
+    const unordered_map<string, unique_ptr<User>>& users
 ) {
     const string temporary = filename + ".tmp";
     ofstream file(temporary);
@@ -263,7 +270,7 @@ bool FileHandler::saveUsers(
         return false;
     }
     for (const auto& entry : users) {
-        const User* user = entry.second;
+        const User* user = entry.second.get();
         string extra;
         if (const auto* student = dynamic_cast<const Student*>(user)) {
             extra = student->getMajor();

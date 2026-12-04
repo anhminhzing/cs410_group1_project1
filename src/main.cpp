@@ -65,7 +65,7 @@ void showUsers(UserManagementSystem& users) {
 void showUserDetails(UserManagementSystem& users) {
     showUsers(users);
     for (const auto& entry : users.getUsers()) {
-        const User* user = entry.second;
+        const User* user = entry.second.get();
         cout << "\nID: " << user->getUserID() << "\nName: " << user->getName()
              << "\nEmail: " << user->getEmail() << "\nRole: " << user->getUserType();
         if (const auto* student = dynamic_cast<const Student*>(user)) {
@@ -142,7 +142,7 @@ void manageUsers(const string& adminID, UserManagementSystem& users) {
         }
 
         unique_ptr<User> replacement;
-        auto updated = users.getUsers();
+        auto& updated = users.getUsers();
         if (choice == "4") {
             updated.erase(id);
         } else {
@@ -152,18 +152,32 @@ void manageUsers(const string& adminID, UserManagementSystem& users) {
                 cout << "Your logged-in account must keep the Admin role.\n";
                 continue;
             }
-            updated[id] = replacement.get();
+            auto& userMap = users.getUsers();
+
+            auto it = userMap.find(id);
+
+            if (it == userMap.end()) {
+                cout << "User not found." << endl;
+                return;
+            }
+
+            // Preserve the original user.
+            std::unique_ptr<User> oldUser = std::move(it->second);
+
+            // Transfer the replacement into the map.
+            it->second = std::move(replacement);
+
+            // Save the updated users.
+            if (!FileHandler::saveUsers("data/users.txt", userMap)) {
+                // Restore the original user if saving fails.
+                it->second = std::move(oldUser);
+
+                cout << "Failed to save user changes." << endl;
+                return;
+            }
+
+            cout << "User updated successfully." << endl;
         }
-        // Save the proposed records before changing the live accounts.
-        if (!FileHandler::saveUsers("data/users.txt", updated)) {
-            cout << "Could not save users. No account changes were applied.\n";
-            continue;
-        }
-        users.getUsers().swap(updated);
-        replacement.release();
-        delete existing;
-        cout << "User " << (choice == "2" ? "added" : choice == "3" ? "updated" : "deleted")
-             << " successfully. Changes saved.\n";
     }
 }
 
