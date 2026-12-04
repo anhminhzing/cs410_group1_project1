@@ -28,6 +28,30 @@ bool ReservationManagementSystem::saveChanges(
     return false;
 }
 
+bool ReservationManagementSystem::saveRoomChanges(
+    const unordered_map<string, Room>& updated) const {
+    if (roomFile.empty()) return true;
+    vector<Room> ordered;
+    ordered.reserve(updated.size());
+    for (const auto& entry : updated) ordered.push_back(entry.second);
+    sort(ordered.begin(), ordered.end(), [](const Room& a, const Room& b) {
+        return a.getRoomID() < b.getRoomID();
+    });
+    if (FileHandler::saveRooms(roomFile, ordered)) return true;
+    cout << "Could not save rooms. No changes were applied." << endl;
+    return false;
+}
+
+bool ReservationManagementSystem::loadRooms(const string& filename) {
+    unordered_map<string, Room> loaded;
+    for (const Room& room : FileHandler::loadRooms(filename)) {
+        loaded[room.getRoomID()] = room;
+    }
+    rooms.swap(loaded);
+    roomFile = filename;
+    return true;
+}
+
 bool ReservationManagementSystem::loadReservations(const string& filename) {
     unordered_map<string, Reservation> loaded;
     error_code error;
@@ -63,14 +87,41 @@ bool ReservationManagementSystem::loadReservations(const string& filename) {
     return true;
 }
 
-void ReservationManagementSystem::addRoom(const Room& room) {
-    rooms[room.getRoomID()] = room;
+bool ReservationManagementSystem::addRoom(const Room& room) {
+    if (rooms.count(room.getRoomID())) return false;
+    auto updated = rooms;
+    updated[room.getRoomID()] = room;
+    if (!saveRoomChanges(updated)) return false;
+    rooms.swap(updated);
+    return true;
+}
+
+bool ReservationManagementSystem::updateRoom(const Room& room) {
+    if (!rooms.count(room.getRoomID())) return false;
+    auto updated = rooms;
+    updated[room.getRoomID()] = room;
+    if (!saveRoomChanges(updated)) return false;
+    rooms.swap(updated);
+    return true;
+}
+
+const Room* ReservationManagementSystem::findRoom(const string& roomID) const {
+    auto it = rooms.find(roomID);
+    return it == rooms.end() ? nullptr : &it->second;
+}
+
+vector<Room> ReservationManagementSystem::getRooms() const {
+    vector<Room> result;
+    result.reserve(rooms.size());
+    for (const auto& entry : rooms) result.push_back(entry.second);
+    sort(result.begin(), result.end(), [](const Room& a, const Room& b) {
+        return a.getRoomID() < b.getRoomID();
+    });
+    return result;
 }
 
 bool ReservationManagementSystem::removeRoom(const string& roomID) {
-    auto roomIt = rooms.find(roomID);
-
-    if (roomIt == rooms.end()) {
+    if (rooms.find(roomID) == rooms.end()) {
         return false;
     }
     // Do not delete a room if any reservation still references it.
@@ -79,7 +130,10 @@ bool ReservationManagementSystem::removeRoom(const string& roomID) {
             return false;
         }
     }
-    rooms.erase(roomIt);
+    auto updated = rooms;
+    updated.erase(roomID);
+    if (!saveRoomChanges(updated)) return false;
+    rooms.swap(updated);
     roomReservations.erase(roomID);
 
     return true;
@@ -192,9 +246,9 @@ vector<Room> ReservationManagementSystem::getAvailableRooms(
     vector<Room> availableRooms;
     availableRooms.reserve(rooms.size());
 
-    for (const auto& [roomID, room] : rooms) {
+    for (const Room& room : getRooms()) {  // sorted by room ID
         if (room.isAvailable() && room.canAccommodate(requiredCapacity) &&
-            isRoomAvailable(roomID, reqStart, reqEnd)) {
+            isRoomAvailable(room.getRoomID(), reqStart, reqEnd)) {
             availableRooms.push_back(room);
         }
     }

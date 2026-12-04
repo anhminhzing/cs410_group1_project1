@@ -131,52 +131,32 @@ void manageUsers(const string& adminID, UserManagementSystem& users) {
             cout << "User IDs cannot contain spaces.\n";
             continue;
         }
-        User* existing = users.getUser(id);
+        const User* existing = users.getUser(id);
         if ((choice == "2" && existing) || (choice != "2" && !existing)) {
             cout << (existing ? "User ID already exists.\n" : "User ID not found.\n");
             continue;
         }
-        if (choice == "4" && id == adminID) {
-            cout << "You cannot delete your logged-in account.\n";
+
+        if (choice == "4") {
+            if (id == adminID) {
+                cout << "You cannot delete your logged-in account.\n";
+            } else if (users.deleteUser(id)) {
+                cout << "User deleted successfully. Changes saved.\n";
+            }
             continue;
         }
 
-        unique_ptr<User> replacement;
-        auto& updated = users.getUsers();
-        if (choice == "4") {
-            updated.erase(id);
-        } else {
-            replacement = readUser(id, existing);
-            if (!replacement) return;
-            if (id == adminID && replacement->getUserType() != "Admin") {
-                cout << "Your logged-in account must keep the Admin role.\n";
-                continue;
-            }
-            auto& userMap = users.getUsers();
-
-            auto it = userMap.find(id);
-
-            if (it == userMap.end()) {
-                cout << "User not found." << endl;
-                return;
-            }
-
-            // Preserve the original user.
-            std::unique_ptr<User> oldUser = std::move(it->second);
-
-            // Transfer the replacement into the map.
-            it->second = std::move(replacement);
-
-            // Save the updated users.
-            if (!FileHandler::saveUsers("data/users.txt", userMap)) {
-                // Restore the original user if saving fails.
-                it->second = std::move(oldUser);
-
-                cout << "Failed to save user changes." << endl;
-                return;
-            }
-
-            cout << "User updated successfully." << endl;
+        unique_ptr<User> user = readUser(id, existing);
+        if (!user) return;
+        if (id == adminID && user->getUserType() != "Admin") {
+            cout << "Your logged-in account must keep the Admin role.\n";
+            continue;
+        }
+        const bool saved = choice == "2" ? users.addUser(std::move(user))
+                                         : users.updateUser(std::move(user));
+        if (saved) {
+            cout << "User " << (choice == "2" ? "added" : "updated")
+                 << " successfully. Changes saved.\n";
         }
     }
 }
@@ -208,8 +188,7 @@ void showRooms(const vector<Room>& rooms) {
     }
 }
 
-void makeReservation(const User& user, const vector<Room>& rooms,
-                     ReservationManagementSystem& reservations) {
+void makeReservation(const User& user, ReservationManagementSystem& reservations) {
     string date, start, end, capacityText;
     if (!readInput("Date (MM/DD/YYYY): ", date) ||
         !readInput("Start time (HH:MM, 24-hour): ", start) ||
@@ -238,13 +217,8 @@ void makeReservation(const User& user, const vector<Room>& rooms,
         return;
     }
 
-    vector<Room> available;
-    for (const Room& room : rooms) {
-        if (room.isAvailable() && room.canAccommodate(capacity) &&
-            reservations.isRoomAvailable(room.getRoomID(), startTime, endTime)) {
-            available.push_back(room);
-        }
-    }
+    const vector<Room> available =
+        reservations.getAvailableRooms(capacity, startTime, endTime);
     if (available.empty()) {
         cout << "No rooms are available for this selection.\n";
         return;
@@ -342,218 +316,89 @@ bool readRoomAvailability(bool& available) {
     return true;
 }
 
-void addRoom(vector<Room>& rooms,
-             ReservationManagementSystem& reservations) {
-    string roomID;
-
-    if (!readField("Enter new Room ID (or 0 to go back): ", roomID)
-        || roomID == "0") {
-        return;
+// Read type, capacity, location and availability for a room with this ID.
+bool readRoomDetails(const string& roomID, Room& room) {
+    RoomType type;
+    if (!readRoomType(type)) {
+        return false;
     }
 
-    auto existing = find_if(
-        rooms.begin(),
-        rooms.end(),
-        [&roomID](const Room& room) {
-            return room.getRoomID() == roomID;
-        });
+    string capacityText;
+    int maxCapacity;
+    if (!readInput("Enter maximum capacity: ", capacityText)) {
+        return false;
+    }
+    if (!parsePositiveInt(capacityText, maxCapacity)) {
+        cout << "Maximum capacity must be a positive whole number.\n";
+        return false;
+    }
 
-    if (existing != rooms.end()) {
+    string location;
+    if (!readField("Enter location: ", location)) {
+        return false;
+    }
+
+    bool available;
+    if (!readRoomAvailability(available)) {
+        return false;
+    }
+
+    room = Room(roomID, type, maxCapacity, location, available);
+    return true;
+}
+
+void addRoom(ReservationManagementSystem& reservations) {
+    string roomID;
+    if (!readField("Enter new Room ID (or 0 to go back): ", roomID) || roomID == "0") {
+        return;
+    }
+    if (reservations.findRoom(roomID)) {
         cout << "A room with that ID already exists.\n";
         return;
     }
 
-    RoomType type;
-
-    if (!readRoomType(type)) {
-        return;
+    Room room;
+    if (readRoomDetails(roomID, room) && reservations.addRoom(room)) {
+        cout << "Room " << roomID << " added successfully.\n";
     }
-
-    string capacityText;
-    int maxCapacity;
-
-    if (!readInput("Enter maximum capacity: ", capacityText)) {
-        return;
-    }
-
-    if (!parsePositiveInt(capacityText, maxCapacity)) {
-        cout << "Maximum capacity must be a positive whole number. \n";
-        return;
-    }
-
-    string location;
-
-    if (!readField("Enter location: ", location)) {
-        return;
-    }
-
-    bool available;
-
-    if (!readRoomAvailability(available)) {
-        return;
-    }
-
-    Room newRoom(
-        roomID,
-        type,
-        maxCapacity,
-        location,
-        available
-    );
-
-    vector<Room> updatedRooms = rooms;
-    updatedRooms.push_back(newRoom);
-
-    if (!FileHandler::saveRooms("data/rooms.txt", updatedRooms)) {
-        cout << "Room could not be saved.\n";
-        return;
-    }
-
-    rooms = updatedRooms;
-    reservations.addRoom(newRoom);
-
-    cout << "Room " << roomID << " added successfully.\n";
 }
 
-void editRoom(vector<Room>& rooms,
-              ReservationManagementSystem& reservations) {
+void editRoom(ReservationManagementSystem& reservations) {
     string roomID;
-
-    if (!readInput("Enter Room ID to edit (or 0 to go back): ", roomID)
-        || roomID == "0") {
+    if (!readInput("Enter Room ID to edit (or 0 to go back): ", roomID) || roomID == "0") {
         return;
     }
-
-    auto roomIt = find_if(
-        rooms.begin(),
-        rooms.end(),
-        [&roomID](const Room& room) {
-            return room.getRoomID() == roomID;
-        });
-
-    if (roomIt == rooms.end()) {
+    if (!reservations.findRoom(roomID)) {
         cout << "Room not found.\n";
         return;
     }
 
-    RoomType type;
-
-    if (!readRoomType(type)) {
-        return;
+    Room room;
+    if (readRoomDetails(roomID, room) && reservations.updateRoom(room)) {
+        cout << "Room " << roomID << " updated successfully.\n";
     }
-
-    string capacityText;
-    int maxCapacity;
-
-    if (!readInput("Enter new maximum capacity: ", capacityText)) {
-        return;
-    }
-
-    if (!parsePositiveInt(capacityText, maxCapacity)) {
-        cout << "Maximum capacity must be a positive whole number.\n";
-        return;
-    }
-
-    string location;
-
-    if (!readField("Enter new location: ", location)) {
-        return;
-    }
-
-    bool available;
-
-    if (!readRoomAvailability(available)) {
-        return;
-    }
-
-    Room updatedRoom(
-        roomID,
-        type,
-        maxCapacity,
-        location,
-        available
-    );
-
-    vector<Room> updatedRooms = rooms;
-
-    const size_t index =
-        static_cast<size_t>(distance(rooms.begin(), roomIt));
-
-    updatedRooms[index] = updatedRoom;
-
-    if (!FileHandler::saveRooms("data/rooms.txt", updatedRooms)) {
-        cout << "Room changes could not be saved.\n";
-        return;
-    }
-
-    rooms = updatedRooms;
-
-    // Replaces the existing room in ReservationManagementSystem
-    // because the room ID stays the same.
-    reservations.addRoom(updatedRoom);
-
-    cout << "Room " << roomID << " updated successfully.\n";
 }
 
-void deleteRoom(vector<Room>& rooms,
-                ReservationManagementSystem& reservations) {
+void deleteRoom(ReservationManagementSystem& reservations) {
     string roomID;
-
-    if (!readInput("Enter Room ID to delete (or 0 to go back): ", roomID)
-        || roomID == "0") {
+    if (!readInput("Enter Room ID to delete (or 0 to go back): ", roomID) || roomID == "0") {
         return;
     }
-
-    auto roomIt = find_if(
-        rooms.begin(),
-        rooms.end(),
-        [&roomID](const Room& room) {
-            return room.getRoomID() == roomID;
-        });
-
-    if (roomIt == rooms.end()) {
+    if (!reservations.findRoom(roomID)) {
         cout << "Room not found.\n";
         return;
     }
 
-    Room removedRoom = *roomIt;
-
-    // Do not delete rooms that are still referenced by reservations.
-    if (!reservations.removeRoom(roomID)) {
-        cout << "Room cannot be deleted because it has existing "
+    if (reservations.removeRoom(roomID)) {
+        cout << "Room " << roomID << " deleted successfully.\n";
+    } else {
+        cout << "Room " << roomID << " was not deleted. It may still have "
                 "reservation records.\n";
-        return;
     }
-
-    vector<Room> updatedRooms = rooms;
-
-    updatedRooms.erase(
-        remove_if(
-            updatedRooms.begin(),
-            updatedRooms.end(),
-            [&roomID](const Room& room) {
-                return room.getRoomID() == roomID;
-            }),
-        updatedRooms.end()
-    );
-
-    if (!FileHandler::saveRooms("data/rooms.txt", updatedRooms)) {
-        // Restore the room in memory if saving fails.
-        reservations.addRoom(removedRoom);
-
-        cout << "Room could not be deleted from the data file.\n";
-        return;
-    }
-
-    rooms = updatedRooms;
-
-    cout << "Room " << roomID << " deleted successfully.\n";
 }
-
 
 void manageRooms(const string& adminID,
                  UserManagementSystem& users,
-                 vector<Room>& rooms,
                  ReservationManagementSystem& reservations) {
     if (!users.isAdmin(adminID)) {
         return;
@@ -574,13 +419,13 @@ void manageRooms(const string& adminID,
         }
 
         if (choice == "1") {
-            showRooms(rooms);
+            showRooms(reservations.getRooms());
         } else if (choice == "2") {
-            addRoom(rooms, reservations);
+            addRoom(reservations);
         } else if (choice == "3") {
-            editRoom(rooms, reservations);
+            editRoom(reservations);
         } else if (choice == "4") {
-            deleteRoom(rooms, reservations);
+            deleteRoom(reservations);
         } else {
             cout << "Invalid choice. Please select a listed option.\n";
         }
@@ -589,7 +434,6 @@ void manageRooms(const string& adminID,
 
 
 void runSession(User& user, UserManagementSystem& users,
-                vector<Room>& rooms,
                 ReservationManagementSystem& reservations) {
     const bool admin = users.isAdmin(user.getUserID());
     const string userID = user.getUserID();
@@ -612,9 +456,9 @@ void runSession(User& user, UserManagementSystem& users,
             return;
         }
         if (choice == "1") {
-            showRooms(rooms);
+            showRooms(reservations.getRooms());
         } else if (choice == "2") {
-            makeReservation(currentUser, rooms, reservations);
+            makeReservation(currentUser, reservations);
         } else if (choice == "3") {
             cancelReservation(currentUser, admin, reservations);
         } else if (choice == "4" && admin) {
@@ -622,7 +466,7 @@ void runSession(User& user, UserManagementSystem& users,
         } else if (choice == "5" && admin) {
             cancelReservation(currentUser, admin, reservations, true);
         } else if (choice == "6" && admin) {
-            manageRooms(userID, users, rooms, reservations);
+            manageRooms(userID, users, reservations);
         } else {
             cout << "Invalid choice. Please select a listed option.\n";
         }
@@ -632,19 +476,16 @@ void runSession(User& user, UserManagementSystem& users,
 
 int main() {
     UserManagementSystem users;
-    if (!FileHandler::loadUsers("data/users.txt", users.getUsers()) ||
-        users.getUsers().empty()) {
+    if (!users.loadUsers("data/users.txt") || users.getUsers().empty()) {
         cerr << "No user accounts could be loaded from data/users.txt.\n";
         return 1;
     }
-    vector<Room> rooms = FileHandler::loadRooms("data/rooms.txt");
-    ReservationManagementSystem reservations;
-    for (const Room& room : rooms) {
-        reservations.addRoom(room);
-    }
 
-    if (!reservations.loadReservations("data/reservations.txt")) {
-        cerr << "Could not load reservation data. Check data/reservations.txt.\n";
+    // Rooms must be loaded first: loading reservations checks that each room exists.
+    ReservationManagementSystem reservations;
+    if (!reservations.loadRooms("data/rooms.txt") ||
+        !reservations.loadReservations("data/reservations.txt")) {
+        cerr << "Could not load room or reservation data. Check the data/ folder.\n";
         return 1;
     }
 
@@ -652,7 +493,7 @@ int main() {
               << "Sign in with an existing User ID to access your role's functions.\n"
               << "Reservations are loaded and saved automatically.\n";
     while (User* user = login(users)) {
-        runSession(*user, users, rooms, reservations);
+        runSession(*user, users, reservations);
     }
     cout << "Goodbye!\n";
     return 0;

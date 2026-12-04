@@ -11,9 +11,16 @@ using namespace std;
 class UserManagementSystem {
 private:
     std::unordered_map<std::string, std::unique_ptr<User>> users;
+    std::string userFile;
+
+    // Save users to userFile (if one was loaded). Prints a message on failure.
+    bool saveChanges() const;
 
 public:
     UserManagementSystem();
+
+    // Load users and enable automatic saves of account changes.
+    bool loadUsers(const std::string& filename);
 
     ~UserManagementSystem();
 
@@ -23,8 +30,11 @@ public:
     // Access all users
     std::unordered_map<std::string, std::unique_ptr<User>>& getUsers();
 
-    // User management
-    bool addUser(std::unique_ptr<User> user);
+    // User management. Changes are saved to the user file (if one was
+    // loaded); if saving fails, the change is undone and false is returned.
+    bool addUser(std::unique_ptr<User> user);     // false if the ID exists
+
+    bool updateUser(std::unique_ptr<User> user);  // false if the ID is missing
 
     bool deleteUser(const string& userID);
 
