@@ -1,6 +1,7 @@
 #include "UserManagementSystem.h"
 
 #include "Admin.h"
+#include "FileHandler.h"
 
 #include <iostream>
 
@@ -11,6 +12,24 @@ UserManagementSystem::UserManagementSystem() {
 
 // Destructor
 UserManagementSystem::~UserManagementSystem() = default;
+
+bool UserManagementSystem::saveChanges() const {
+    if (userFile.empty() || FileHandler::saveUsers(userFile, users)) {
+        return true;
+    }
+    cout << "Could not save users. No account changes were applied." << endl;
+    return false;
+}
+
+bool UserManagementSystem::loadUsers(const string& filename) {
+    unordered_map<string, unique_ptr<User>> loaded;
+    if (!FileHandler::loadUsers(filename, loaded)) {
+        return false;
+    }
+    users.swap(loaded);
+    userFile = filename;
+    return true;
+}
 
 User* UserManagementSystem::getUser(
     const string& userID
@@ -39,6 +58,27 @@ bool UserManagementSystem::addUser(std::unique_ptr<User> user) {
         return false;
     }
     users[userID] = std::move(user);
+    if (!saveChanges()) {
+        users.erase(userID);
+        return false;
+    }
+    return true;
+}
+
+bool UserManagementSystem::updateUser(std::unique_ptr<User> user) {
+    if (!user) {
+        return false;
+    }
+    auto it = users.find(user->getUserID());
+    if (it == users.end()) {
+        return false;
+    }
+    unique_ptr<User> previous = std::move(it->second);
+    it->second = std::move(user);
+    if (!saveChanges()) {
+        it->second = std::move(previous);
+        return false;
+    }
     return true;
 }
 
@@ -50,7 +90,12 @@ bool UserManagementSystem::deleteUser
         return false;
     }
 
+    unique_ptr<User> removed = std::move(it->second);
     users.erase(it);
+    if (!saveChanges()) {
+        users[userID] = std::move(removed);
+        return false;
+    }
     return true;
 }
 

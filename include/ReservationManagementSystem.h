@@ -25,10 +25,15 @@ private:
 
     size_t nextReservationId;
     string reservationFile;
+    string roomFile;
     bool saveChanges(const unordered_map<string, Reservation>& updated) const;
+    bool saveRoomChanges(const unordered_map<string, Room>& updated) const;
 
 public:
     ReservationManagementSystem();
+    // Load rooms and enable automatic saves of room changes.
+    // Call this before loadReservations, which checks that every room exists.
+    bool loadRooms(const string& filename);
     // Load saved records, rebuild room indexes, and enable automatic saves.
     bool loadReservations(const string& filename);
 
@@ -42,8 +47,14 @@ public:
         return reservations;
     }
 
-    void addRoom(const Room& room);
-    bool removeRoom(const string& roomID);
+    // Room changes are saved to the room file (if one was loaded) before
+    // they are applied. Each returns false and changes nothing on failure.
+    bool addRoom(const Room& room);       // false if the ID already exists
+    bool updateRoom(const Room& room);    // false if the ID does not exist
+    bool removeRoom(const string& roomID); // false if reservations use it
+
+    const Room* findRoom(const string& roomID) const;
+    vector<Room> getRooms() const;        // sorted by room ID
 
     vector<Room> getAvailableRooms(
         int requiredCapacity,

@@ -127,29 +127,39 @@ classDiagram
         -unordered_map~string, vector~string~~ roomReservations
         -size_t nextReservationId
         -string reservationFile
+        -string roomFile
         -timeFormat(tp) string
         -saveChanges(updated) bool
+        -saveRoomChanges(updated) bool
         +ReservationManagementSystem()
+        +loadRooms(filename) bool
         +loadReservations(filename) bool
         +isRoomAvailable(roomID, reqStart, reqEnd) bool
         +createReservation(roomID, userID, startTime, endTime) bool
         +cancelReservation(reservationID) bool
         +deleteReservation(reservationID) bool
         +getReservations() unordered_map
-        +addRoom(room) void
+        +addRoom(room) bool
+        +updateRoom(room) bool
         +removeRoom(roomID) bool
+        +findRoom(roomID) Room*
+        +getRooms() vector~Room~
         +getAvailableRooms(requiredCapacity, reqStart, reqEnd) vector~Room~
         +viewReservation(resID) void
         +viewAllReservations() void
     }
 
     class UserManagementSystem {
-        -unordered_map~string, User*~ users
+        -unordered_map~string, unique_ptr~User~~ users
+        -string userFile
+        -saveChanges() bool
         +UserManagementSystem()
         +~UserManagementSystem()
+        +loadUsers(filename) bool
         +getUser(userID) User*
         +getUsers() unordered_map
         +addUser(user) bool
+        +updateUser(user) bool
         +deleteUser(userID) bool
         +userExists(userID) bool
         +isAdmin(userID) bool
@@ -157,7 +167,7 @@ classDiagram
 
     ReservationManagementSystem "1" *-- "0..*" Room : rooms
     ReservationManagementSystem "1" *-- "0..*" Reservation : reservations
-    UserManagementSystem "1" o-- "0..*" User : users (owns pointers)
+    UserManagementSystem "1" *-- "0..*" User : users (unique_ptr)
 
     %% ===== Persistence =====
     class FileHandler {
@@ -170,7 +180,8 @@ classDiagram
         +saveUsers(filename, users)$ bool
     }
 
-    ReservationManagementSystem ..> FileHandler : uses
+    ReservationManagementSystem ..> FileHandler : loads/saves rooms and reservations
+    UserManagementSystem ..> FileHandler : loads/saves users
     FileHandler ..> Reservation : reads/writes
     FileHandler ..> Room : reads/writes
     FileHandler ..> User : creates Student/Staff/Admin

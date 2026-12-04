@@ -138,6 +138,20 @@ add_test(
     COMMAND test_reservation_persistence
 )
 
+# Room and user manager persistence test
+add_executable(test_manager_persistence
+    tests/test_manager_persistence.cpp
+)
+
+target_link_libraries(test_manager_persistence
+    PRIVATE campus_core
+)
+
+add_test(
+    NAME ManagerPersistenceTest
+    COMMAND test_manager_persistence
+)
+
 # Reservation time rules test
 add_executable(test_reservation_time
     tests/test_reservation_time.cpp
