@@ -86,7 +86,7 @@ void testUsers(const filesystem::path& directory) {
     assert(!users.userExists("S002"));
     assert(!users.updateUser(make_unique<Staff>("A001", "Alice", "alice@uni.edu", "IT")));
     assert(users.isAdmin("A001"));
-    assert(!users.deleteUser("A001"));
+    assert(!users.deleteUser("A001", reservations));
     assert(users.userExists("A001"));
     filesystem::remove(userPath + ".tmp");
 }
