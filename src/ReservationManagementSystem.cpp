@@ -258,7 +258,7 @@ vector<Room> ReservationManagementSystem::getAvailableRooms(
 
 void ReservationManagementSystem::deleteReservationsByUserID(const string &userID) {
     for (auto it = reservations.begin(); it != reservations.end();) {
-        if (it->second.getUserID() == userID) {
+        if (it->second.getOwnerID() == userID) {
             string resID = it->first;
             string roomID = it->second.getRoomID();
 
