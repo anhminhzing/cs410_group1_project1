@@ -11,6 +11,7 @@
 #include "FileHandler.h"
 #include "ReservationManagementSystem.h"
 #include "UserManagementSystem.h"
+#include "../include/ReservationManagementSystem.h"
 
 using namespace std;
 
@@ -108,7 +109,7 @@ unique_ptr<User> readUser(const string& id, const User* existing) {
     return make_unique<Admin>(id, name, email, extra);
 }
 
-void manageUsers(const string& adminID, UserManagementSystem& users) {
+void manageUsers(const string& adminID, UserManagementSystem& users, ReservationManagementSystem& reservations) {
     // Check permission at the entry point as well as in the session menu.
     if (!users.isAdmin(adminID)) return;
     string choice;
@@ -140,7 +141,7 @@ void manageUsers(const string& adminID, UserManagementSystem& users) {
         if (choice == "4") {
             if (id == adminID) {
                 cout << "You cannot delete your logged-in account.\n";
-            } else if (users.deleteUser(id)) {
+            } else if (users.deleteUser(id, reservations)) {
                 cout << "User deleted successfully. Changes saved.\n";
             }
             continue;
@@ -462,7 +463,7 @@ void runSession(User& user, UserManagementSystem& users,
         } else if (choice == "3") {
             cancelReservation(currentUser, admin, reservations);
         } else if (choice == "4" && admin) {
-            manageUsers(userID, users);
+            manageUsers(userID, users, reservations);
         } else if (choice == "5" && admin) {
             cancelReservation(currentUser, admin, reservations, true);
         } else if (choice == "6" && admin) {
