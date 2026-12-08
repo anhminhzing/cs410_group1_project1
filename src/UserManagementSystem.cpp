@@ -2,9 +2,13 @@
 
 #include "Admin.h"
 #include "FileHandler.h"
+#include "ReservationManagementSystem.h"
 
 #include <iostream>
 
+#include "../include/ReservationManagementSystem.h"
+
+class ReservationManagementSystem;
 using namespace std;
 
 UserManagementSystem::UserManagementSystem() {
@@ -83,7 +87,7 @@ bool UserManagementSystem::updateUser(std::unique_ptr<User> user) {
 }
 
 bool UserManagementSystem::deleteUser
-    (const string& userID) {
+    (const string& userID, ReservationManagementSystem& reservationManagementSystem) {
     auto it = users.find(userID);
 
     if (it == users.end()) {
@@ -96,6 +100,7 @@ bool UserManagementSystem::deleteUser
         users[userID] = std::move(removed);
         return false;
     }
+    reservationManagementSystem.deleteReservationsByUserID(userID);
     return true;
 }
 

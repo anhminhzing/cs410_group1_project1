@@ -4,6 +4,8 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include "ReservationManagementSystem.h"
+
 
 #include "User.h"
 using namespace std;
@@ -36,7 +38,7 @@ public:
 
     bool updateUser(std::unique_ptr<User> user);  // false if the ID is missing
 
-    bool deleteUser(const string& userID);
+    bool deleteUser(const string& userID, ReservationManagementSystem& reservationManagementSystem);
 
     bool userExists(const string& userID) const;
 

@@ -256,6 +256,32 @@ vector<Room> ReservationManagementSystem::getAvailableRooms(
     return availableRooms;
 }
 
+void ReservationManagementSystem::deleteReservationsByUserID(const string &userID) {
+    for (auto it = reservations.begin(); it != reservations.end();) {
+        if (it->second.getUserID() == userID) {
+            string resID = it->first;
+            string roomID = it->second.getRoomID();
+
+            auto roomIt = roomReservations.find(roomID);
+            if (roomIt == roomReservations.end()) {
+                auto& resList = roomIt->second;
+                for (auto vecIt = resList.begin(); vecIt != resList.end(); ++vecIt) {
+                    if (*vecIt == userID) {
+                        resList.erase(vecIt);
+                        break;
+                    }
+                }
+                if (resList.empty()) {
+                    roomReservations.erase(roomIt);
+                }
+            }
+            it = reservations.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
 string ReservationManagementSystem::timeFormat(std::chrono::system_clock::time_point tp) const {
     time_t time = chrono::system_clock::to_time_t(tp);
     tm tmStruct{};
