@@ -8,6 +8,7 @@
 #include "FileHandler.h"
 #include "ReservationManagementSystem.h"
 #include "UserManagementSystem.h"
+#include "../include/ReservationManagementSystem.h"
 using namespace std;
 
 namespace {
@@ -59,6 +60,7 @@ void testUsers(const filesystem::path& directory) {
     { ofstream file(userPath); file << "Admin,A001,Alice,alice@uni.edu,Main Office\n"; }
 
     UserManagementSystem users;
+    ReservationManagementSystem reservations;
     assert(users.loadUsers(userPath));
     assert(users.isAdmin("A001"));
 
@@ -72,8 +74,8 @@ void testUsers(const filesystem::path& directory) {
     assert(reloaded.getUsers().size() == 2);
     assert(reloaded.getUser("S001")->getUserType() == "Staff");
 
-    assert(users.deleteUser("S001"));
-    assert(!users.deleteUser("S001"));
+    assert(users.deleteUser("S001", reservations));
+    assert(!users.deleteUser("S001", reservations));
     UserManagementSystem afterDelete;
     assert(afterDelete.loadUsers(userPath));
     assert(!afterDelete.userExists("S001"));
