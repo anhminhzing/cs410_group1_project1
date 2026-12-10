@@ -6,9 +6,6 @@
 
 #include <iostream>
 
-#include "../include/ReservationManagementSystem.h"
-
-class ReservationManagementSystem;
 using namespace std;
 
 UserManagementSystem::UserManagementSystem() {
@@ -87,10 +84,16 @@ bool UserManagementSystem::updateUser(std::unique_ptr<User> user) {
 }
 
 bool UserManagementSystem::deleteUser
-    (const string& userID, ReservationManagementSystem& reservationManagementSystem) {
+    (const string& userID, ReservationManagementSystem& reservations) {
     auto it = users.find(userID);
 
     if (it == users.end()) {
+        return false;
+    }
+
+    // Remove reservations first, so a failure can never leave reservations
+    // pointing at a user who no longer exists.
+    if (!reservations.deleteReservationsByUserID(userID)) {
         return false;
     }
 
@@ -100,7 +103,6 @@ bool UserManagementSystem::deleteUser
         users[userID] = std::move(removed);
         return false;
     }
-    reservationManagementSystem.deleteReservationsByUserID(userID);
     return true;
 }
 

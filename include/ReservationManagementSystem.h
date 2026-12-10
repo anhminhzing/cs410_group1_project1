@@ -62,7 +62,9 @@ public:
         chrono::system_clock::time_point reqEnd
     );
 
-    void deleteReservationsByUserID(const string& userID);
+    // Delete every reservation owned by userID (any status) and save.
+    // Returns false and changes nothing if saving fails.
+    bool deleteReservationsByUserID(const string& userID);
 
     void viewReservation(const string& resID) const;
     void viewAllReservations() const;

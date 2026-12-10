@@ -8,7 +8,6 @@
 #include "FileHandler.h"
 #include "ReservationManagementSystem.h"
 #include "UserManagementSystem.h"
-#include "../include/ReservationManagementSystem.h"
 using namespace std;
 
 namespace {
@@ -90,6 +89,59 @@ void testUsers(const filesystem::path& directory) {
     assert(users.userExists("A001"));
     filesystem::remove(userPath + ".tmp");
 }
+// Deleting a user removes all of their reservations from memory and the file.
+void testDeleteUserReservations(const filesystem::path& directory) {
+    const string userPath = (directory / "delete_users.txt").string();
+    const string resPath = (directory / "delete_reservations.txt").string();
+    { ofstream file(userPath);
+      file << "Admin,A001,Alice,alice@uni.edu,Main Office\n"
+           << "Student,S001,Sam,sam@uni.edu,CS\n"
+           << "Student,S002,Kim,kim@uni.edu,Math\n"; }
+
+    UserManagementSystem users;
+    assert(users.loadUsers(userPath));
+    ReservationManagementSystem reservations;
+    assert(reservations.addRoom(Room("R101", RoomType::CLASSROOM, 30, "Library", true)));
+    assert(reservations.loadReservations(resPath));
+
+    const auto start = chrono::time_point_cast<chrono::seconds>(
+        chrono::system_clock::now()) + chrono::hours(24);
+    const auto hour = chrono::hours(1);
+    assert(reservations.createReservation("R101", "S001", start, start + hour));            // RES_1
+    assert(reservations.createReservation("R101", "S001", start + hour, start + 2 * hour)); // RES_2
+    assert(reservations.cancelReservation("RES_2"));
+    assert(reservations.createReservation("R101", "S002", start + 2 * hour, start + 3 * hour)); // RES_3
+    assert(!reservations.isRoomAvailable("R101", start, start + hour));
+
+    // Failed reservation save: neither the reservations nor the user change.
+    filesystem::create_directory(resPath + ".tmp");
+    assert(!users.deleteUser("S001", reservations));
+    assert(users.userExists("S001"));
+    assert(reservations.getReservations().size() == 3);
+    filesystem::remove(resPath + ".tmp");
+
+    // Deleting a user with no reservations still works.
+    assert(users.deleteUser("A001", reservations)); // A001 has no reservations
+    assert(!users.userExists("A001"));
+
+    // Real delete: S001's Confirmed and Cancelled records are both removed.
+    assert(users.deleteUser("S001", reservations));
+    assert(!users.userExists("S001"));
+    assert(reservations.getReservations().size() == 1);
+    assert(reservations.getReservations().count("RES_3") == 1);
+    assert(reservations.isRoomAvailable("R101", start, start + hour)); // slot is free again
+    assert(!reservations.isRoomAvailable("R101", start + 2 * hour, start + 3 * hour));
+
+    // After a restart, nothing points at the deleted user.
+    unordered_map<string, Reservation> saved;
+    assert(FileHandler::loadReservations(resPath, saved));
+    assert(saved.size() == 1);
+    for (const auto& entry : saved) assert(entry.second.getOwnerID() != "S001");
+    UserManagementSystem reloaded;
+    assert(reloaded.loadUsers(userPath));
+    assert(!reloaded.userExists("S001"));
+    assert(reloaded.userExists("S002"));
+}
 } // namespace
 
 int main() {
@@ -98,6 +150,7 @@ int main() {
     filesystem::create_directory(directory);
     testRooms(directory);
     testUsers(directory);
+    testDeleteUserReservations(directory);
     filesystem::remove_all(directory);
     return 0;
 }

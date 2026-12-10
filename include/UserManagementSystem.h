@@ -4,11 +4,11 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
-#include "ReservationManagementSystem.h"
-
 
 #include "User.h"
 using namespace std;
+
+class ReservationManagementSystem;
 
 class UserManagementSystem {
 private:
@@ -38,7 +38,9 @@ public:
 
     bool updateUser(std::unique_ptr<User> user);  // false if the ID is missing
 
-    bool deleteUser(const string& userID, ReservationManagementSystem& reservationManagementSystem);
+    // Deletes the user's reservations first (saved), then the user (saved).
+    // Returns false if the user does not exist or either save fails.
+    bool deleteUser(const string& userID, ReservationManagementSystem& reservations);
 
     bool userExists(const string& userID) const;
 

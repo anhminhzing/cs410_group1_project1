@@ -256,30 +256,30 @@ vector<Room> ReservationManagementSystem::getAvailableRooms(
     return availableRooms;
 }
 
-void ReservationManagementSystem::deleteReservationsByUserID(const string &userID) {
-    for (auto it = reservations.begin(); it != reservations.end();) {
+bool ReservationManagementSystem::deleteReservationsByUserID(const string& userID) {
+    auto updated = reservations;
+    vector<pair<string, string>> removed; // (reservation ID, room ID)
+    for (auto it = updated.begin(); it != updated.end();) {
         if (it->second.getOwnerID() == userID) {
-            string resID = it->first;
-            string roomID = it->second.getRoomID();
-
-            auto roomIt = roomReservations.find(roomID);
-            if (roomIt == roomReservations.end()) {
-                auto& resList = roomIt->second;
-                for (auto vecIt = resList.begin(); vecIt != resList.end(); ++vecIt) {
-                    if (*vecIt == userID) {
-                        resList.erase(vecIt);
-                        break;
-                    }
-                }
-                if (resList.empty()) {
-                    roomReservations.erase(roomIt);
-                }
-            }
-            it = reservations.erase(it);
+            removed.emplace_back(it->first, it->second.getRoomID());
+            it = updated.erase(it);
         } else {
             ++it;
         }
     }
+    if (removed.empty()) return true;
+    if (!saveChanges(updated)) return false;
+
+    // Saved: now update the live records and the room index.
+    for (const auto& [resID, roomID] : removed) {
+        auto roomIt = roomReservations.find(roomID);
+        if (roomIt == roomReservations.end()) continue;
+        auto& resList = roomIt->second;
+        resList.erase(remove(resList.begin(), resList.end(), resID), resList.end());
+        if (resList.empty()) roomReservations.erase(roomIt);
+    }
+    reservations.swap(updated);
+    return true;
 }
 
 string ReservationManagementSystem::timeFormat(std::chrono::system_clock::time_point tp) const {
